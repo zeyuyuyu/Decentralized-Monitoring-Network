@@ -1,43 +1,62 @@
-import os
 import time
-import requests
-from datetime import datetime
-from typing import Dict, List
+import hashlib
+import json
+from collections import OrderedDict
 
-class DecentralizedMonitoringNetwork:
-    def __init__(self, nodes: List[str]):
-        self.nodes = nodes
-        self.node_reports: Dict[str, Dict] = {}
+class BlockchainMonitor:
+    def __init__(self):
+        self.chain = []
+        self.create_genesis_block()
 
-    def monitor_nodes(self):
-        while True:
-            for node in self.nodes:
-                try:
-                    response = requests.get(f'http://{node}/status')
-                    node_status = response.json()
-                    self.node_reports[node] = node_status
-                except requests.exceptions.RequestException:
-                    self.node_reports[node] = {'status': 'offline'}
-            time.sleep(60)
+    def create_genesis_block(self):
+        genesis_block = {
+            'index': 0,
+            'timestamp': time.time(),
+            'data': 'Genesis Block',
+            'previous_hash': '0'
+        }
+        self.chain.append(genesis_block)
 
-    def generate_report(self):
-        report = {}
-        for node, status in self.node_reports.items():
-            report[node] = status
-        return report
+    def add_new_block(self, data):
+        previous_block = self.chain[-1]
+        new_block = {
+            'index': len(self.chain),
+            'timestamp': time.time(),
+            'data': data,
+            'previous_hash': self.calculate_hash(previous_block)
+        }
+        self.chain.append(new_block)
 
-    def save_report(self, report: Dict):
-        timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
-        filename = f'monitoring_report_{timestamp}.json'
-        with open(filename, 'w') as f:
-            json.dump(report, f, indent=2)
-        print(f'Report saved to {filename}')
+    def calculate_hash(self, block):
+        block_string = json.dumps(block, sort_keys=True).encode()
+        return hashlib.sha256(block_string).hexdigest()
+
+    def is_chain_valid(self):
+        for i in range(1, len(self.chain)):
+            current_block = self.chain[i]
+            previous_block = self.chain[i-1]
+
+            if current_block['previous_hash'] != self.calculate_hash(previous_block):
+                return False
+
+        return True
+
+    def get_chain(self):
+        return self.chain
 
 if __name__ == '__main__':
-    nodes = ['node1.example.com', 'node2.example.com', 'node3.example.com']
-    monitoring_network = DecentralizedMonitoringNetwork(nodes)
-    monitoring_network.monitor_nodes()
-    while True:
-        report = monitoring_network.generate_report()
-        monitoring_network.save_report(report)
-        time.sleep(3600)  # Save report every hour
+    blockchain_monitor = BlockchainMonitor()
+
+    # Add some monitoring data
+    blockchain_monitor.add_new_block({'service': 'web-api', 'status': 'healthy', 'metrics': {'cpu': 50, 'memory': 70}})
+    blockchain_monitor.add_new_block({'service': 'database', 'status': 'degraded', 'metrics': {'cpu': 80, 'memory': 90}})
+    blockchain_monitor.add_new_block({'service': 'message-queue', 'status': 'healthy', 'metrics': {'cpu': 30, 'memory': 40}})
+
+    # Validate the blockchain
+    if blockchain_monitor.is_chain_valid():
+        print('Blockchain is valid')
+    else:
+        print('Blockchain is not valid')
+
+    # Print the blockchain
+    print(json.dumps(blockchain_monitor.get_chain(), indent=2))
